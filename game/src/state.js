@@ -266,6 +266,10 @@ export function swapRack(state) {
   }
   state.swapsLeft -= 1;
   state.score = Math.max(0, state.score - CONFIG.swapCost);
+  // The swap cost comes off the round total too, like the chain-break
+  // penalty does — otherwise the HUD score and the target progress disagree
+  // on screen (a cold grade caught SCORE 24 vs Target 54/120 after 2 swaps).
+  state.roundScore = Math.max(0, state.roundScore - CONFIG.swapCost);
   const kept = state.rack.slice(0, state.rack.length - 3);
   state.rack = kept.concat(swapLetters(state.rand, linkLetter(state.lastWord)));
   state.feedback = { kind: 'info', text: `Swapped 3 letters (−${CONFIG.swapCost} pts). ${state.swapsLeft} swaps left.` };

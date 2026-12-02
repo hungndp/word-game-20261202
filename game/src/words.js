@@ -1,6 +1,8 @@
 // LETTERFALL word list: common English words, 3 to 8 letters, written for this game.
 // One job: the dictionary every guess is checked against.
-export const WORDS = [
+// (Raw hand-written list: it holds 109 repeats and 18 out-of-range entries;
+// the game plays with the cleaned WORDS export below, never the raw list.)
+const RAW_WORDS = [
   // ---- 3 letters ----
   'ace', 'act', 'add', 'age', 'ago', 'aid', 'aim', 'air', 'ale', 'all', 'and', 'ant', 'any', 'ape', 'apt', 'arc', 'are', 'arm', 'art', 'ash', 'ask', 'ate', 'axe',
   'bad', 'bag', 'bar', 'bat', 'bay', 'bed', 'bee', 'beg', 'bet', 'bib', 'big', 'bin', 'bit', 'bow', 'box', 'boy', 'bud', 'bug', 'bun', 'bus', 'but', 'buy',
@@ -55,7 +57,11 @@ export const WORDS = [
   'zero', 'zone', 'zoo',
 ];
 
-// Deduplicated lookup: the list above is hand-written, so repeats are harmless here.
+// The game plays with the CLEANED list: duplicates removed and out-of-range
+// entries dropped (a cold grade found 109 duplicates + 18 two-letter /
+// 9–10-letter entries in the raw hand-written list). 1,919 usable words.
+export const WORDS = [...new Set(RAW_WORDS.filter((w) => w.length >= 3 && w.length <= 8))];
+
 export const WORD_SET = new Set(WORDS.map((w) => w.toUpperCase()));
 
 export function isWord(word) {

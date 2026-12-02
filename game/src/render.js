@@ -82,7 +82,9 @@ export function render(state) {
     $('feedback').className = `feedback ${state.feedback.kind}`;
     $('history').innerHTML = historyHtml(state);
     $('btn-swap').textContent = `⇄ Swap 3 (−${CONFIG.swapCost}) · ${state.swapsLeft} left`;
-    $('btn-wild').textContent = state.wildLeft > 0 && !state.rack.includes('★') ? '★ Drop wild tile' : '★ Wild used';
+    $('btn-wild').textContent = state.wildLeft <= 0 ? '★ Wild used'
+      : state.rack.includes('★') ? '★ Wild in rack'
+      : '★ Drop wild tile';
     $('btn-wild').disabled = state.wildLeft <= 0 || state.rack.includes('★');
     $('btn-swap').disabled = state.swapsLeft <= 0;
     $('btn-pause').textContent = state.paused ? '▶ Resume (P)' : '⏸ Pause (P)';
@@ -103,7 +105,7 @@ export function render(state) {
   $('end-title').textContent = state.screen === SCREEN_VICTORY ? '🏆 WORD MASTER!' : 'Game over';
   $('end-reason').textContent = state.overReason ?? '';
   $('end-score').textContent = state.score;
-  $('end-rounds').textContent = state.screen === SCREEN_VICTORY ? '5 / 5' : `${state.round + 1} / 5`;
+  $('end-rounds').textContent = state.screen === SCREEN_VICTORY ? '5 / 5' : `${state.round} / 5`;
   $('end-words').textContent = state.wordsFound;
   $('end-best').textContent = state.bestWord ? `${state.bestWord} (+${state.bestWordScore})` : '—';
   $('end-chain').textContent = state.longestChain > 0 ? `${state.longestChain} · ×${chainMultiplier(state.longestChain - 1)}` : '—';
