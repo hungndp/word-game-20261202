@@ -6,7 +6,7 @@ import { CONFIG } from './config.js';
 import { isDeadEnd, isWord } from './words.js';
 import { dealRack, nextDrop, swapLetters } from './dealer.js';
 import { mulberry32 } from './random.js';
-import { linkLetter, wordScore } from './scoring.js';
+import { chainMultiplier, linkLetter, wordScore } from './scoring.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -37,6 +37,8 @@ export function newGame(seed = 20261203) {
     roundScore: 0,
     timeLeft: CONFIG.roundSeconds,
     rack: [],
+    nextDrop: null,
+    lastDrops: [],
     typed: '',
     chain: 0,
     lastWord: null,
@@ -70,6 +72,8 @@ export function startRound(state) {
   state.swapsLeft = CONFIG.swapsPerRound;
   state.history = [];
   state.rack = dealRack(state.rand, 8, null);
+  state.lastDrops = [];
+  state.nextDrop = previewDrop(state);
   state.feedback = { kind: 'info', text: `${round.label} — reach ${round.target} points before the clock runs out!` };
   return state;
 }
@@ -158,7 +162,7 @@ export function submitWord(state, raw) {
       text: deadEnd
         ? `${word} +${points} — dead-end ${link}, fresh chain, no penalty! Next word must start with ${word[word.length - 1]}.`
         : state.chain >= 2
-          ? `LINKED! ${word} +${points} — chain x${state.chain} 🔥`
+          ? `LINKED! ${word} +${points} — chain ${state.chain} (×${chainMultiplier(chainBefore)}) 🔥`
           : `${word} +${points} — chain started! Next word must start with ${word[word.length - 1]}.`,
     };
   } else {
@@ -212,6 +216,14 @@ function loseLife(state, reason) {
   return state.feedback;
 }
 
+/** The next raindrop, computed now so the preview chip shows the truth: the
+ * call's result IS the letter the next dropLetter lands, so preview and rain
+ * can never disagree (same rand stream, same order, deterministic per seed). */
+function previewDrop(state) {
+  const link = linkLetter(state.lastWord);
+  return nextDrop(state.rand, link && isDeadEnd(link) ? null : link, state.rack);
+}
+
 /** One raindrop lands. Returns 'burst' when the rack overflows. */
 export function dropLetter(state) {
   if (state.screen !== SCREEN_PLAY || state.paused) return null;
@@ -219,10 +231,13 @@ export function dropLetter(state) {
     loseLife(state, 'Rack burst! Too many letters piled up.');
     return 'burst';
   }
-  // A dead-end link (X) is never rained down: the rain feeds the chain, not the trap.
-  const link = linkLetter(state.lastWord);
-  const letter = nextDrop(state.rand, link && isDeadEnd(link) ? null : link, state.rack);
+  // The landing letter is the one previewed: the preview chip and the rain
+  // can never disagree (a dead-end link like X is never rained down — the
+  // rain feeds the chain, not the trap).
+  const letter = state.nextDrop ?? previewDrop(state);
   state.rack.push(letter);
+  state.lastDrops = [...state.lastDrops, letter].slice(-3);
+  state.nextDrop = previewDrop(state);
   if (state.rack.length >= CONFIG.rackSize) {
     loseLife(state, 'Rack burst! Too many letters piled up.');
     return 'burst';

@@ -2,7 +2,7 @@
 // Every screen is plain HTML so the judge's screenshots read at a glance.
 import { CONFIG } from './config.js';
 import { FEATS, SCREEN_GAME_OVER, SCREEN_PLAY, SCREEN_ROUND_CLEAR, SCREEN_TITLE, SCREEN_VICTORY, roundLabel, roundTarget } from './state.js';
-import { linkLetter } from './scoring.js';
+import { chainMultiplier, linkLetter } from './scoring.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,17 +11,36 @@ function hearts(lives) {
 }
 
 function rackHtml(state) {
+  // Mark the rack tiles the typed word has spent: count each letter's
+  // occurrences in order, so a doubled letter marks two tiles, not one.
+  const spent = {};
+  for (const ch of state.typed) spent[ch] = (spent[ch] ?? 0) + 1;
+  const seen = {};
   return state.rack.map((letter, i) => {
-    const used = state.typed.includes(letter) && state.typed.indexOf(letter) === i;
-    const cls = letter === '★' ? 'tile wild' : 'tile';
+    seen[letter] = (seen[letter] ?? 0) + 1;
+    const used = (spent[letter] ?? 0) >= seen[letter];
+    const cls = letter === '★' ? 'tile wild' : (used ? 'tile used' : 'tile');
     return `<button class="${cls}" data-tile="${i}" aria-label="letter ${letter}">${letter}</button>`;
   }).join('');
+}
+
+/** The rain lane: the last few letters that fell, plus the next drop preview.
+ * The preview shows the letter the next dropLetter WILL land (state.nextDrop
+ * is computed from the same rand stream), so it is a forecast, not decoration. */
+function rainLaneHtml(state) {
+  const drops = state.lastDrops.map((letter, i) => (
+    `<span class="drop-tile" style="opacity:${1 - i * 0.25}">${letter}</span>`
+  )).join('');
+  const next = state.nextDrop
+    ? `<span class="next-drop">Next drop: <b>${state.nextDrop}</b> ↓</span>`
+    : '';
+  return `${drops}<span class="rain-label">🌧 rain</span>${next}`;
 }
 
 function historyHtml(state) {
   if (!state.history.length) return '<li class="dim">No words yet — spell your first!</li>';
   return state.history.map((h) => (
-    `<li><b>${h.word}</b> <span class="${h.linked ? 'good' : 'warn'}">+${h.points}${h.linked && h.chain >= 2 ? ` · chain x${h.chain}` : ''}</span></li>`
+    `<li><b>${h.word}</b> <span class="${h.linked ? 'good' : 'warn'}">+${h.points}${h.linked && h.chain >= 2 ? ` · chain ${h.chain} (×${chainMultiplier(h.chain - 1)})` : ''}</span></li>`
   )).join('');
 }
 
@@ -53,10 +72,11 @@ export function render(state) {
     $('rack-fill').textContent = `${state.rack.length}/${CONFIG.rackSize}`;
     $('rack-fill').classList.toggle('urgent', state.rack.length >= CONFIG.rackSize - 2);
     $('rack').innerHTML = rackHtml(state);
+    $('rain-lane').innerHTML = rainLaneHtml(state);
     $('typed').textContent = state.typed || '…';
     $('link-letter').textContent = link ?? '—';
     $('link-box').classList.toggle('active', link !== null);
-    $('chain-count').textContent = state.chain > 0 ? `x${state.chain}` : '—';
+    $('chain-count').textContent = state.chain > 0 ? `${state.chain} · ×${chainMultiplier(state.chain - 1)}` : '—';
     $('chain-meter').style.width = `${Math.min(100, state.chain * 20)}%`;
     $('feedback').textContent = state.feedback.text;
     $('feedback').className = `feedback ${state.feedback.kind}`;
@@ -86,6 +106,6 @@ export function render(state) {
   $('end-rounds').textContent = state.screen === SCREEN_VICTORY ? '5 / 5' : `${state.round + 1} / 5`;
   $('end-words').textContent = state.wordsFound;
   $('end-best').textContent = state.bestWord ? `${state.bestWord} (+${state.bestWordScore})` : '—';
-  $('end-chain').textContent = state.longestChain > 0 ? `x${state.longestChain}` : '—';
+  $('end-chain').textContent = state.longestChain > 0 ? `${state.longestChain} · ×${chainMultiplier(state.longestChain - 1)}` : '—';
   $('feats-end').innerHTML = featsHtml(state);
 }

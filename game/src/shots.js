@@ -4,7 +4,7 @@
 // frame is what a short game really looks like, and the same seed always
 // gives the same frame. No fake overlays: the staged state is rendered by
 // the same renderer the player sees.
-import { dropLetter, dropWild, newGame, startGame, submitWord, swapRack, tick } from './state.js';
+import { dropLetter, dropWild, newGame, nextRound, startGame, submitWord, swapRack, tick } from './state.js';
 import { linkLetter } from './scoring.js';
 import { WORDS } from './words.js';
 
@@ -76,8 +76,30 @@ export function stageShot(name, seed = 7) {
     return state;
   }
   if (name === 'chain') {
-    // Stop the moment the chain is hot — x4 or better, still mid-round.
-    playForward(state, CHAIN_STEPS, (s) => s.chain >= 4);
+    // Round 3 · Downpour, chain hot: play through rounds 1 and 2 (the
+    // autopilot clears them), then build a chain in round 3 — a different
+    // round, target and rain speed from the play shot, so no two frames
+    // repeat the same moment. Fall back to the old round-1 staging if the
+    // autopilot fails to clear a round.
+    let staged = false;
+    playForward(state, END_STEPS);
+    if (state.screen === 'roundClear') {
+      nextRound(state);
+      playForward(state, END_STEPS);
+      if (state.screen === 'roundClear') {
+        nextRound(state);
+        playForward(state, CHAIN_STEPS, (s) => s.chain >= 4);
+        staged = state.screen === 'play' && state.chain >= 4;
+      }
+    }
+    if (!staged) {
+      const fresh = newGame(seed);
+      startGame(fresh);
+      playForward(fresh, CHAIN_STEPS, (s) => s.chain >= 4);
+      for (let i = 0; i < 3 && fresh.screen === 'play'; i += 1) dropLetter(fresh);
+      dropWild(fresh);
+      return fresh;
+    }
     for (let i = 0; i < 3 && state.screen === 'play'; i += 1) dropLetter(state);
     // Drop the round's wild ★ tile too, so the second system is visible in
     // the frame: the gold tile counts as any letter.

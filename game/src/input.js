@@ -32,7 +32,16 @@ export function bindInput(state, render, sfx) {
 
   document.getElementById('rack').addEventListener('click', (event) => {
     const tile = event.target.closest('[data-tile]');
-    if (!tile || state.typed.length >= 8) return;
+    if (!tile) return;
+    // The ★ wild tile counts as any letter automatically when a word is
+    // played — it must never be typed into the word itself, or the word
+    // could never validate.
+    if (tile.textContent === '★') {
+      state.feedback = { kind: 'info', text: '★ Wild counts as any letter automatically — type the word and it fills the missing letter.' };
+      render(state);
+      return;
+    }
+    if (state.typed.length >= 8) return;
     state.typed += tile.textContent;
     render(state);
   });
