@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LETTERFALL — Chain the Rain</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ TITLE / HOW TO PLAY ============ -->
+  <section id="screen-title" class="screen">
+    <h1>🌧️ LETTERFALL</h1>
+    <p class="tagline">Chain the rain — spell words before the rack bursts.</p>
+    <div class="howto">
+      <h2>How to play</h2>
+      <ol>
+        <li><b>Letters rain</b> into your rack, one at a time. A full rack (14) <b>bursts</b> — you lose a life.</li>
+        <li><b>Spell a word</b> from rack letters (3–8 letters) and press <b>Enter</b>. Those letters vanish; rare letters pay more.</li>
+        <li><b>THE TWIST — the chain:</b> every word after the first must <b>start with the last letter</b> of the word before it. Linked words grow a multiplier: x1.5, x2, x2.5… A word that breaks the chain still counts, but resets the multiplier and costs 5 points. (A dead-end link like X starts a fresh chain free — no penalty.) The rain helps: drops often bring the link letter or the one letter your rack is short of.</li>
+        <li><b>Reach the target</b> before the 75-second clock runs out to clear the round. Five rounds, faster rain each time — clear them all to become <b>Word Master</b>. Three lives.</li>
+      </ol>
+      <h2>Controls</h2>
+      <p>Type letters or click rack tiles · <b>Enter</b> play word · <b>Backspace</b> undo · <b>Esc</b> clear · <b>P</b> pause</p>
+      <p>★ <b>Wild tile</b> counts as any letter (once a round) · ⇄ <b>Swap</b> trades 3 rack letters for fresh ones (−15 pts, 3 a round).</p>
+      <p class="twist-note">The wordplay at its heart: the chain. Every word you spell chooses the next word's first letter — you are always one letter away from glory or a broken chain.</p>
+    </div>
+    <button class="big btn-start">▶ Start Round 1</button>
+    <p class="dim">5 rounds · 75 seconds each · 3 lives · no setup, no network</p>
+  </section>
+
+  <!-- ============ PLAY ============ -->
+  <section id="screen-play" class="screen" hidden>
+    <header class="hud">
+      <div class="hud-box"><span class="label">Round</span><b id="hud-round">Round 1 · Drizzle</b></div>
+      <div class="hud-box"><span class="label">Score</span><b id="hud-score">0</b></div>
+      <div class="hud-box"><span class="label">Lives</span><b id="hud-lives">♥♥♥</b></div>
+      <div class="hud-box"><span class="label">Time</span><b id="hud-time">75s</b></div>
+      <div class="hud-box"><span class="label">Feats</span><b id="hud-feats">0 / 8</b></div>
+    </header>
+
+    <div class="target-row">
+      <span>Target <b id="hud-target">0 / 120</b></span>
+      <div class="bar"><div id="target-bar" class="fill"></div></div>
+    </div>
+
+    <div class="link-row">
+      <div id="link-box" class="link-box">Next word must start with <b id="link-letter">—</b></div>
+      <div class="chain-box">🔥 Chain <b id="chain-count">—</b>
+        <div class="bar small"><div id="chain-meter" class="fill fire"></div></div>
+      </div>
+    </div>
+
+    <div id="rack" class="rack" aria-label="letter rack"></div>
+    <p class="rack-note">Rack <b id="rack-fill">0/14</b> — full rack bursts! · Click a tile or type · Click your word to clear it</p>
+
+    <div id="typed" class="typed" title="Click to clear">…</div>
+    <p id="feedback" class="feedback info">Type a word, press Enter.</p>
+
+    <div class="actions">
+      <button id="btn-submit" class="big">✓ Play word (Enter)</button>
+      <button id="btn-clear">Clear (Esc)</button>
+      <button id="btn-swap">⇄ Swap 3</button>
+      <button id="btn-wild">★ Drop wild tile</button>
+      <button id="btn-pause">⏸ Pause (P)</button>
+      <button id="btn-mute">🔊 Sound on</button>
+    </div>
+    <p id="paused-note" class="paused" hidden>⏸ Paused — press P to resume.</p>
+
+    <div class="history-box">
+      <h3>Words so far</h3>
+      <ul id="history"></ul>
+    </div>
+  </section>
+
+  <!-- ============ ROUND CLEAR ============ -->
+  <section id="screen-clear" class="screen" hidden>
+    <h1>🎉 Round clear!</h1>
+    <p class="tagline" id="clear-round">Round 1 · Drizzle</p>
+    <p>Score <b id="clear-score">0</b> · Words <b id="clear-words">0</b> · Best word <b id="clear-best">—</b></p>
+    <p>The rain falls faster next round. Same 75 seconds, higher target.</p>
+    <h3>Feats</h3>
+    <ul id="feats-clear" class="feats"></ul>
+    <button class="big btn-start">▶ Next round</button>
+  </section>
+
+  <!-- ============ VICTORY / GAME OVER ============ -->
+  <section id="screen-end" class="screen" hidden>
+    <h1 id="end-title">🏆 WORD MASTER!</h1>
+    <p class="tagline" id="end-reason"></p>
+    <div class="stats">
+      <p>Final score <b id="end-score">0</b></p>
+      <p>Rounds cleared <b id="end-rounds">0 / 5</b></p>
+      <p>Words spelled <b id="end-words">0</b></p>
+      <p>Best word <b id="end-best">—</b></p>
+      <p>Longest chain <b id="end-chain">—</b></p>
+    </div>
+    <h3>Feats</h3>
+    <ul id="feats-end" class="feats"></ul>
+    <button class="big btn-start">↻ Play again</button>
+  </section>
+
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
