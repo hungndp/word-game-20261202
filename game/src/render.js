@@ -63,7 +63,7 @@ export function render(state) {
     $('hud-round').textContent = roundLabel(state);
     $('hud-score').textContent = state.score;
     $('hud-lives').textContent = hearts(state.lives);
-    $('hud-time').textContent = `${Math.ceil(state.timeLeft)}s`;
+    $('hud-time').textContent = `${Math.floor(state.timeLeft)}s`;
     $('hud-time').classList.toggle('urgent', state.timeLeft <= 10);
     $('hud-feats').textContent = `${Object.keys(state.feats).length} / ${FEATS.length}`;
     const target = roundTarget(state);

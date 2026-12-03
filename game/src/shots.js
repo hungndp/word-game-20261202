@@ -4,7 +4,7 @@
 // frame is what a short game really looks like, and the same seed always
 // gives the same frame. No fake overlays: the staged state is rendered by
 // the same renderer the player sees.
-import { dropLetter, dropWild, newGame, nextRound, startGame, submitWord, swapRack, tick } from './state.js';
+import { dropIntervalMs, dropLetter, dropWild, newGame, nextRound, startGame, submitWord, swapRack, tick } from './state.js';
 import { linkLetter } from './scoring.js';
 import { WORDS } from './words.js';
 
@@ -49,14 +49,34 @@ function playForward(state, steps, stopWhen = null) {
   for (let i = 0; i < steps; i += 1) {
     if (state.screen !== 'play') break;
     if (stopWhen && stopWhen(state)) break;
-    if (i % 2 === 0) dropLetter(state);
+    if (i % 2 === 0) {
+      dropLetter(state);
+      // The clock is honest: it advances by the real rain interval for every
+      // drop, so the displayed timeLeft always matches the letters the rain
+      // could have delivered (letter-budget check, Layer-2 v3). The old flat
+      // 0.4s/step let frames show far more letters than the displayed time
+      // could ever deliver.
+      tick(state, dropIntervalMs(state) / 1000);
+    }
     if (state.screen !== 'play') break;
     const pick = autopilotWord(state, true);
-    if (pick) submitWord(state, pick.word);
-    else if (state.rack.length >= 10 && state.swapsLeft > 0) swapRack(state);
-    tick(state, 0.4);
+    if (pick) {
+      submitWord(state, pick.word);
+      // Typing a word takes a real player about a second, and the clock runs
+      // while they type. This tick is what keeps the staged frames on the
+      // safe side of the letter budget (fewer letters shown than the
+      // displayed clock could have delivered) instead of exactly at the edge,
+      // where the HUD's rounding alone would break the check by one letter.
+      tick(state, 1);
+    } else if (state.rack.length >= 10 && state.swapsLeft > 0) swapRack(state);
   }
   return state;
+}
+
+/** One honest raindrop: the drop plus the real interval it costs on the clock. */
+function dropHonest(state) {
+  dropLetter(state);
+  tick(state, dropIntervalMs(state) / 1000);
 }
 
 /**
@@ -72,7 +92,7 @@ export function stageShot(name, seed = 7) {
     // Stop mid-round: a few words in, chain warming up, target not yet reached.
     playForward(state, PLAY_STEPS, (s) => s.wordsFound >= 4 && s.roundScore >= 40);
     // A few more drops land so the rack reads full, as it would mid-round.
-    for (let i = 0; i < 3 && state.screen === 'play'; i += 1) dropLetter(state);
+    for (let i = 0; i < 3 && state.screen === 'play'; i += 1) dropHonest(state);
     return state;
   }
   if (name === 'chain') {
@@ -96,18 +116,26 @@ export function stageShot(name, seed = 7) {
       const fresh = newGame(seed);
       startGame(fresh);
       playForward(fresh, CHAIN_STEPS, (s) => s.chain >= 4);
-      for (let i = 0; i < 3 && fresh.screen === 'play'; i += 1) dropLetter(fresh);
+      for (let i = 0; i < 3 && fresh.screen === 'play'; i += 1) dropHonest(fresh);
       dropWild(fresh);
       return fresh;
     }
-    for (let i = 0; i < 3 && state.screen === 'play'; i += 1) dropLetter(state);
+    for (let i = 0; i < 3 && state.screen === 'play'; i += 1) dropHonest(state);
     // Drop the round's wild ★ tile too, so the second system is visible in
     // the frame: the gold tile counts as any letter.
     dropWild(state);
     return state;
   }
-  // end: play until the first round clears (the autopilot swaps when clogged,
-  // so it clears instead of bursting three times).
+  // end: a cleared round at round 2 (or later), not round 1 — wordsFound is
+  // cumulative across rounds, so only a round-2+ clear can honestly show a
+  // big word count with the Speedy feat (Layer-2 v3: a 16-word round-1 clear
+  // with 20s+ to spare cannot happen in real play). Play until round 1
+  // clears, then until round 2 clears; the autopilot swaps when clogged, so
+  // it clears instead of bursting three times.
   playForward(state, END_STEPS);
+  if (state.screen === 'roundClear') {
+    nextRound(state);
+    playForward(state, END_STEPS);
+  }
   return state;
 }
